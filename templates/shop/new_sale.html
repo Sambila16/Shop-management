@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}New Sale | SmartShop{% endblock %}
+{% block content %}
+<h2 class="mb-4">New Sale</h2>
+<form method="post" id="saleForm">
+{% csrf_token %}
+<div class="card mb-3"><div class="card-body">
+<div class="row g-3">
+<div class="col-md-5"><label class="form-label">Customer</label>{{ form.customer }}</div>
+<div class="col-md-3"><label class="form-label">Payment</label>{{ form.payment_method }}</div>
+<div class="col-md-4"><label class="form-label">Amount Paid</label>{{ form.amount_paid }}</div>
+</div>
+</div></div>
+
+<div class="card"><div class="card-header d-flex justify-content-between"><span>Products</span><button type="button" class="btn btn-sm btn-outline-primary" onclick="addRow()">+ Add Item</button></div>
+<div class="card-body">
+<div id="items">
+<div class="row g-2 sale-row mb-2">
+<div class="col-md-7"><select name="product_id[]" class="form-select product-select">
+<option value="">Select product</option>
+{% for p in products %}<option value="{{ p.id }}" data-price="{{ p.selling_price }}" data-stock="{{ p.stock_quantity }}">{{ p.name }} — TSh {{ p.selling_price|floatformat:0 }} (stock {{ p.stock_quantity }})</option>{% endfor %}
+</select></div>
+<div class="col-md-3"><input name="quantity[]" type="number" min="1" value="1" class="form-control"></div>
+<div class="col-md-2"><button type="button" class="btn btn-outline-danger w-100" onclick="this.closest('.sale-row').remove(); calculate()">Remove</button></div>
+</div>
+</div>
+<hr>
+<div class="text-end fs-4">Total: <strong>TSh <span id="total">0</span></strong></div>
+<button class="btn btn-success mt-3">Complete Sale</button>
+</div></div>
+</form>
+
+<script>
+function addRow(){
+    const first = document.querySelector('.sale-row');
+    const row = first.cloneNode(true);
+    row.querySelector('select').value = '';
+    row.querySelector('input').value = 1;
+    document.getElementById('items').appendChild(row);
+}
+function calculate(){
+    let total = 0;
+    document.querySelectorAll('.sale-row').forEach(row=>{
+        const select = row.querySelector('select');
+        const qty = parseInt(row.querySelector('input').value || 0);
+        const price = parseFloat(select.selectedOptions[0]?.dataset.price || 0);
+        total += price * qty;
+    });
+    document.getElementById('total').textContent = total.toLocaleString();
+}
+document.addEventListener('change', calculate);
+document.addEventListener('input', calculate);
+</script>
+{% endblock %}

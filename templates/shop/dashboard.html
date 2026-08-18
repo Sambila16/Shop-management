@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | SmartShop{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-0">Retail Dashboard</h2>
+        <p class="small-muted mb-0">Overview of sales, expenses, and inventory.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-light" href="{% url 'day_sales_entry' %}">Day Sales</a>
+        <a class="btn btn-primary" href="{% url 'sale_create' %}">+ New Sale</a>
+    </div>
+</div>
+
+<div class="stat-grid mb-4">
+    <div class="stat-card">
+        <span>Sales Today</span>
+        <strong>TSh {{ sales_today|floatformat:0 }}</strong>
+        <div class="small-muted">vs yesterday: {{ sales_change|default:'0%' }}</div>
+    </div>
+    <div class="stat-card">
+        <span>Sales This Month</span>
+        <strong>TSh {{ sales_month|floatformat:0 }}</strong>
+        <div class="small-muted">Monthly target: TSh {{ monthly_target|default:'-' }}</div>
+    </div>
+    <div class="stat-card">
+        <span>Expenses Today</span>
+        <strong>TSh {{ expenses_today|floatformat:0 }}</strong>
+    </div>
+    <div class="stat-card">
+        <span>Profit/Loss Today</span>
+        <strong>TSh {{ profit_today|floatformat:0 }}</strong>
+    </div>
+    <div class="stat-card">
+        <span>Stock Value</span>
+        <strong>TSh {{ stock_value|floatformat:0 }}</strong>
+    </div>
+    <div class="stat-card">
+        <span>Products</span>
+        <strong>{{ product_count }}</strong>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0">Sales (Last 30 days)</h5>
+                <div class="small-muted">Daily totals</div>
+            </div>
+            <canvas id="salesChart" height="160"></canvas>
+        </div>
+        <div class="card mt-3 p-3">
+            <h5 class="mb-2">Recent Sales</h5>
+            <div class="table-responsive">
+                <table class="table mb-0 table-hover">
+                    <thead><tr><th>#</th><th>Customer</th><th>Total</th><th>Payment</th><th></th></tr></thead>
+                    <tbody>
+                    {% for sale in recent_sales %}
+                    <tr>
+                        <td>#{{ sale.id }}</td>
+                        <td>{{ sale.customer|default:"Walk-in" }}</td>
+                        <td>TSh {{ sale.total_amount|floatformat:0 }}</td>
+                        <td>{{ sale.get_payment_method_display }}</td>
+                        <td><a href="{% url 'receipt' sale.id %}">Receipt</a></td>
+                    </tr>
+                    {% empty %}<tr><td colspan="5">No sales yet.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-3 mb-3">
+            <h5 class="mb-2">Low Stock</h5>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Product</th><th class="text-end">Stock</th></tr></thead>
+                    <tbody>
+                    {% for product in low_stock %}
+                    <tr><td>{{ product.name }}</td><td class="text-end text-danger fw-bold">{{ product.stock_quantity }}</td></tr>
+                    {% empty %}<tr><td colspan="2">No low-stock products.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card p-3">
+            <h5 class="mb-2">Quick Actions</h5>
+            <div class="d-grid gap-2">
+                <a class="btn btn-outline-primary" href="{% url 'product_list' %}">Manage Products</a>
+                <a class="btn btn-outline-secondary" href="{% url 'expense_list' %}">Record Expense</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="drillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Sales details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <p class="small-muted mb-0" id="drillDate"></p>
+                    <div>
+                        <a id="exportCsv" class="btn btn-sm btn-outline-primary me-1" href="#">CSV</a>
+                        <a id="exportPrint" class="btn btn-sm btn-outline-secondary" href="#" target="_blank">Print/PDF</a>
+                    </div>
+                </div>
+        <div class="table-responsive">
+          <table class="table table-sm">
+            <thead><tr><th>Product</th><th>SKU</th><th class="text-end">Qty</th><th class="text-end">Total</th></tr></thead>
+            <tbody id="drillTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('salesChart');
+    if (ctx) {
+        const labels = {{ sales_chart_labels|safe }};
+        const data = {{ sales_chart_data|safe }};
+        const salesChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Sales (TSh)',
+                    data: data,
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13,110,253,0.08)',
+                    fill: true,
+                    tension: 0.25,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                scales: {
+                    y: { ticks: { callback: function(v){ return 'TSh ' + Number(v).toLocaleString(); } } }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context){ return 'TSh ' + Number(context.raw).toLocaleString(); }
+                        }
+                    },
+                    legend:{ display: false }
+                },
+                onClick: function(evt, elements){
+                    if (!elements.length) return;
+                    const idx = elements[0].index;
+                    const date = labels[idx];
+                    fetch(`/api/sales-day/?date=${date}`)
+                        .then(r=>r.json())
+                        .then(payload=>{
+                            const tbody = document.getElementById('drillTableBody');
+                            const drillDate = document.getElementById('drillDate');
+                            tbody.innerHTML = '';
+                            drillDate.textContent = `Date: ${payload.date}`;
+                            if (payload.items && payload.items.length){
+                                payload.items.forEach(it=>{
+                                    const tr = document.createElement('tr');
+                                    tr.innerHTML = `<td>${it.product}</td><td>${it.sku||''}</td><td class="text-end">${it.quantity}</td><td class="text-end">TSh ${Number(it.total).toLocaleString()}</td>`;
+                                    tbody.appendChild(tr);
+                                });
+                            } else {
+                                tbody.innerHTML = '<tr><td colspan="4">No sales for this day.</td></tr>';
+                            }
+                            const modalEl = document.getElementById('drillModal');
+                            const modal = new bootstrap.Modal(modalEl);
+                            document.getElementById('exportCsv').href = `/api/sales-day/export/?date=${date}&format=csv`;
+                            document.getElementById('exportPrint').href = `/api/sales-day/export/?date=${date}&format=print`;
+                            modal.show();
+                        });
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

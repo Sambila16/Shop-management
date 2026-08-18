@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Categories | SmartShop{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><h2>Categories</h2><a class="btn btn-primary" href="{% url 'category_create' %}">+ Add Category</a></div>
+<div class="card"><table class="table mb-0"><thead><tr><th>Name</th><th>Products</th></tr></thead><tbody>
+{% for c in categories %}<tr><td>{{ c.name }}</td><td>{{ c.products.count }}</td></tr>{% empty %}<tr><td colspan="2">No categories.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

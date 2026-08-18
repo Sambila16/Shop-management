@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Customers | SmartShop{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><h2>Customers</h2><a class="btn btn-primary" href="{% url 'customer_create' %}">+ Add Customer</a></div>
+<div class="card"><table class="table mb-0"><thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Credit</th></tr></thead><tbody>
+{% for c in customers %}<tr><td>{{ c.name }}</td><td>{{ c.phone|default:"-" }}</td><td>{{ c.address|default:"-" }}</td><td>TSh {{ c.credit_balance|floatformat:0 }}</td></tr>{% empty %}<tr><td colspan="4">No customers.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
